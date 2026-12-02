@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import {
   LayoutGrid, Scale, Clock3, FolderOpen, ArrowLeft, LogOut, X, ChevronRight,
   Paperclip, TriangleAlert, UserRound, Search, Folder, FileText, Mail, Banknote, Gavel,
+  Hash, CalendarDays, Landmark, CircleDollarSign, CalendarClock, BookOpen, List, LayoutGrid as GridIcon,
+  HardDrive,
 } from 'lucide-react'
 import { sair } from '../auth/auth'
 import {
-  caso, metaCards, partes, teseCentral, fundamentos, contexto, tlData, factData,
+  caso, metaCards, partes, teseCentral, fundamentos, painel, tlData, factData,
 } from '../data/memorialPadraoData'
 import type { Fact, TlEvent } from '../data/memorialPadraoData'
 import logoDraw from '../assets/logo-draw.svg'
@@ -60,9 +62,21 @@ type Panel =
   | { kind: 'fact'; index: number }
   | { kind: 'event'; index: number }
   | { kind: 'doc'; name: string }
+  | { kind: 'fund'; index: number }
   | null
 
+const META_ICON: Record<string, typeof Hash> = {
+  'Processo': Hash,
+  'Ajuizado em': CalendarDays,
+  'Juízo': Landmark,
+  'Valor da causa': CircleDollarSign,
+  'Próxima audiência': CalendarClock,
+}
+
 const pad = (n: number) => String(n).padStart(2, '0')
+const mi = (v: number) => v < 1
+  ? `R$ ${Math.round(v * 1000)} mil`
+  : `R$ ${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi`
 const isAvailable = (url?: string) => !!url && url !== '#'
 
 export default function MemorialPadrao() {
@@ -73,6 +87,7 @@ export default function MemorialPadrao() {
   const [statusModal, setStatusModal] = useState<StatusKey | null>(null)
   const [docCat, setDocCat] = useState<DocCat | 'todas'>('todas')
   const [docQuery, setDocQuery] = useState('')
+  const [docView, setDocView] = useState<'lista' | 'grade'>('lista')
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -192,23 +207,21 @@ export default function MemorialPadrao() {
                 </div>
               </Block>
 
-              <Block title="Fundamento legal">
+              <Block title="Fundamento legal" hint="Clique em um fundamento para ver o texto e os fatos que ele sustenta">
                 <div className={s.fundamentos}>
-                  {fundamentos.map(f => (
-                    <div key={f.ref} className={s.fundamento}>
+                  {fundamentos.map((f, i) => (
+                    <button key={f.ref} className={s.fundamento} onClick={() => setPanel({ kind: 'fund', index: i })}>
+                      <span className={s.fundamentoIcon}><BookOpen size={20} strokeWidth={1.75} /></span>
                       <span className={s.fundamentoRef}>{f.ref}</span>
                       <span className={s.fundamentoTema}>{f.tema}</span>
-                    </div>
+                      <span className={s.fundamentoMore}>{f.fatos.length} {f.fatos.length === 1 ? 'fato' : 'fatos'} <ChevronRight size={16} /></span>
+                    </button>
                   ))}
                 </div>
-                <div className={s.contexto}>
-                  {contexto.map(c => (
-                    <div key={c.label} className={s.contextoItem}>
-                      <h4 className={s.contextoLabel}>{c.label}</h4>
-                      <p className={s.contextoText}>{c.value}</p>
-                    </div>
-                  ))}
-                </div>
+              </Block>
+
+              <Block title="O caso em números">
+                <MiniDash />
               </Block>
 
               <Block title="Fatos em números" hint="Clique em um indicador para ver os fatos">
@@ -216,25 +229,12 @@ export default function MemorialPadrao() {
                   {(['controvertido', 'incontroverso', 'pendente'] as StatusKey[]).map(k => (
                     <button
                       key={k}
-                      className={`${s.numberCard} ${k === 'controvertido' ? s.numberCardStrong : ''}`}
+                      className={`${s.numberCard} ${s[`number_${k}`]}`}
                       onClick={() => setStatusModal(k)}
                     >
                       <span className={s.numberValue}>{counts[k]}</span>
                       <span className={s.numberLabel}>{STATUS_PLURAL[k]}</span>
                       <span className={s.numberAction}>Ver fatos <ChevronRight size={18} /></span>
-                    </button>
-                  ))}
-                </div>
-              </Block>
-
-              <Block title="Pontos críticos" hint={`${criticos.length} pontos exigem atenção`}>
-                <div className={s.criticos}>
-                  {criticos.map(({ f, i }) => (
-                    <button key={f.title} className={s.critico} onClick={() => setPanel({ kind: 'fact', index: i })}>
-                      <span className={s.criticoIcon}><TriangleAlert size={20} strokeWidth={1.75} /></span>
-                      <span className={s.criticoNum}>{pad(i + 1)}</span>
-                      <span className={s.criticoTitle}>{f.title}</span>
-                      <ChevronRight size={20} className={s.rowArrow} />
                     </button>
                   ))}
                 </div>
@@ -251,6 +251,19 @@ export default function MemorialPadrao() {
                       <span className={s.miniTlDot} />
                       <span className={s.miniTlDate}>{ev.date}</span>
                       <span className={s.miniTlTitle}>{ev.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </Block>
+
+              <Block title="Pontos críticos" hint={`${criticos.length} pontos exigem atenção`}>
+                <div className={s.criticos}>
+                  {criticos.map(({ f, i }) => (
+                    <button key={f.title} className={s.critico} onClick={() => setPanel({ kind: 'fact', index: i })}>
+                      <span className={s.criticoIcon}><TriangleAlert size={20} strokeWidth={1.75} /></span>
+                      <span className={s.criticoNum}>{pad(i + 1)}</span>
+                      <span className={s.criticoTitle}>{f.title}</span>
+                      <ChevronRight size={20} className={s.rowArrow} />
                     </button>
                   ))}
                 </div>
@@ -332,8 +345,32 @@ export default function MemorialPadrao() {
           {/* ─── PROVAS E DOCUMENTOS (DATA ROOM) ─── */}
           {section === 'provas' && (
             <>
-              <PageTitle title="Provas e documentos" sub={`${docs.length} documentos organizados por pasta`} />
+              <div className={s.driveHead}>
+                <PageTitle title="Provas e documentos" sub={`${docs.length} documentos organizados por pasta`} />
+                <label className={s.search}>
+                  <Search size={20} />
+                  <input
+                    value={docQuery}
+                    onChange={e => setDocQuery(e.target.value)}
+                    placeholder="Pesquisar no acervo do caso"
+                    aria-label="Pesquisar documento"
+                  />
+                </label>
+              </div>
 
+              <div className={s.drToolbar}>
+                <p className={s.drPath}>
+                  <HardDrive size={20} strokeWidth={1.75} />
+                  <button className={s.crumb} onClick={() => setDocCat('todas')}>Acervo do caso</button>
+                  {docCat !== 'todas' && <><ChevronRight size={18} /> <span>{CATS.find(c => c.id === docCat)?.label}</span></>}
+                </p>
+                <div className={s.viewToggle} role="group" aria-label="Modo de exibição">
+                  <button className={docView === 'lista' ? s.viewOn : ''} onClick={() => setDocView('lista')} aria-pressed={docView === 'lista'} aria-label="Lista"><List size={18} /></button>
+                  <button className={docView === 'grade' ? s.viewOn : ''} onClick={() => setDocView('grade')} aria-pressed={docView === 'grade'} aria-label="Grade"><GridIcon size={18} /></button>
+                </div>
+              </div>
+
+              <h3 className={s.driveLabel}>Pastas</h3>
               <div className={s.folders}>
                 {CATS.map(c => {
                   const n = docs.filter(d => d.cat === c.id).length
@@ -344,30 +381,41 @@ export default function MemorialPadrao() {
                       onClick={() => setDocCat(p => p === c.id ? 'todas' : c.id)}
                       aria-pressed={docCat === c.id}
                     >
-                      <span className={`${s.folderIcon} ${s[`cat_${c.id}`]}`}><Folder size={24} strokeWidth={1.6} /></span>
-                      <span className={s.folderName}>{c.label}</span>
-                      <span className={s.folderCount}>{n} arquivos</span>
+                      <span className={`${s.folderIcon} ${s[`fold_${c.id}`]}`}><Folder size={26} strokeWidth={1.6} fill="currentColor" /></span>
+                      <span className={s.folderText}>
+                        <span className={s.folderName}>{c.label}</span>
+                        <span className={s.folderCount}>{n} arquivos</span>
+                      </span>
                     </button>
                   )
                 })}
               </div>
 
-              <div className={s.drToolbar}>
-                <p className={s.drPath}>
-                  <button className={s.crumb} onClick={() => setDocCat('todas')}>Todos os documentos</button>
-                  {docCat !== 'todas' && <><ChevronRight size={18} /> <span>{CATS.find(c => c.id === docCat)?.label}</span></>}
-                </p>
-                <label className={s.search}>
-                  <Search size={18} />
-                  <input
-                    value={docQuery}
-                    onChange={e => setDocQuery(e.target.value)}
-                    placeholder="Buscar documento"
-                    aria-label="Buscar documento"
-                  />
-                </label>
-              </div>
+              <h3 className={s.driveLabel}>Arquivos{docCat !== 'todas' ? ` em ${CATS.find(c => c.id === docCat)?.label}` : ''} · {visibleDocs.length}</h3>
 
+              {docView === 'grade' ? (
+                <div className={s.fileGrid}>
+                  {visibleDocs.map(d => {
+                    const Icon = CATS.find(c => c.id === d.cat)?.icon ?? FileText
+                    return (
+                      <button key={d.name} className={s.fileCard} onClick={() => setPanel({ kind: 'doc', name: d.name })}>
+                        <span className={s.fileThumb} aria-hidden="true">
+                          <span className={s.thumbPage}>
+                            <span /><span /><span /><span /><span />
+                          </span>
+                          <span className={s.pdfBadge}>PDF</span>
+                        </span>
+                        <span className={s.fileCardFoot}>
+                          <span className={`${s.fileIcon} ${s.fileIconSm} ${s[`cat_${d.cat}`]}`}><Icon size={16} strokeWidth={1.75} /></span>
+                          <span className={s.fileCardName}>{d.name}</span>
+                        </span>
+                        <span className={s.fileCardMeta}>{d.meta}</span>
+                      </button>
+                    )
+                  })}
+                  {visibleDocs.length === 0 && <p className={s.empty}>Nenhum documento encontrado.</p>}
+                </div>
+              ) : (
               <div className={s.table} role="table">
                 <div className={`${s.tr} ${s.th}`} role="row">
                   <span role="columnheader">Nome</span>
@@ -395,6 +443,7 @@ export default function MemorialPadrao() {
                 })}
                 {visibleDocs.length === 0 && <p className={s.empty}>Nenhum documento encontrado.</p>}
               </div>
+              )}
             </>
           )}
         </div>
@@ -436,6 +485,7 @@ export default function MemorialPadrao() {
             {panel.kind === 'fact' && <FactDetail index={panel.index} onDoc={name => setPanel({ kind: 'doc', name })} />}
             {panel.kind === 'event' && <EventDetail ev={tlData[panel.index]} onDoc={name => setPanel({ kind: 'doc', name })} />}
             {panel.kind === 'doc' && <DocDetail doc={docs.find(d => d.name === panel.name)} />}
+            {panel.kind === 'fund' && <FundDetail index={panel.index} onFact={i => setPanel({ kind: 'fact', index: i })} />}
           </aside>
         </div>
       )}
@@ -462,12 +512,16 @@ function CaseHeader() {
         </div>
       </div>
       <div className={s.meta}>
-        {metaCards.map(m => (
-          <div key={m.label} className={`${s.metaCard} ${m.tone ? s[`meta_${m.tone}`] : ''}`}>
-            <span className={s.metaLabel}>{m.label}</span>
-            <span className={s.metaValue}>{m.value}</span>
-          </div>
-        ))}
+        {metaCards.map(m => {
+          const Icon = META_ICON[m.label] ?? Hash
+          return (
+            <div key={m.label} className={`${s.metaCard} ${m.tone ? s[`meta_${m.tone}`] : ''}`}>
+              <Icon className={s.metaIcon} size={84} strokeWidth={1.4} aria-hidden="true" />
+              <span className={s.metaLabel}>{m.label}</span>
+              <span className={s.metaValue}>{m.value}</span>
+            </div>
+          )
+        })}
       </div>
     </header>
   )
@@ -501,8 +555,99 @@ function Block({ title, hint, action, children }: {
 }
 
 function StatusChip({ k }: { k: StatusKey }) {
-  const tone = k === 'controvertido' ? s.chipVioletSolid : k === 'pendente' ? s.chipRose : s.chipNeutral
+  const tone = k === 'controvertido' ? s.chipRoseSolid : k === 'pendente' ? s.chipViolet : s.chipGreen
   return <span className={`${s.chip} ${tone}`}>{STATUS_LABEL[k]}</span>
+}
+
+function MiniDash() {
+  const { credito, bloqueio, dano } = painel
+  return (
+    <div className={s.dash}>
+      <article className={s.dashCard}>
+        <h4 className={s.dashLabel}>Relação contratual</h4>
+        <p className={s.dashValue}>{mi(credito.valor)}</p>
+        <p className={s.dashSub}>Crédito rotativo · {credito.taxa} · desde {credito.inicio}</p>
+        <div className={s.dashViz}>
+          <div className={s.months} aria-hidden="true">
+            {Array.from({ length: credito.mesesEmDia }, (_, i) => <span key={i} />)}
+            <span className={s.monthStop} />
+          </div>
+          <p className={s.dashNote}><strong>{credito.mesesEmDia} meses</strong> de pagamentos em dia, até o bloqueio</p>
+        </div>
+      </article>
+
+      <article className={`${s.dashCard} ${s.dashAlert}`}>
+        <h4 className={s.dashLabel}>Evento desencadeador</h4>
+        <p className={s.dashValue}>{bloqueio.avisoDado} de {bloqueio.avisoExigido} dias</p>
+        <p className={s.dashSub}>de aviso prévio exigidos pela cláusula 6.1 · bloqueio em {bloqueio.data}</p>
+        <div className={s.dashViz}>
+          <div className={s.notice} aria-hidden="true">
+            {Array.from({ length: bloqueio.avisoExigido }, (_, i) => <span key={i} className={i < bloqueio.avisoDado ? s.noticeOn : ''} />)}
+          </div>
+          <div className={s.dashPair}>
+            <span><strong>{mi(bloqueio.tedTravada)}</strong> em TED travada</span>
+            <span><strong>{bloqueio.diasAteVencimento} dias</strong> até o vencimento antecipado</span>
+          </div>
+        </div>
+      </article>
+
+      <article className={s.dashCard}>
+        <h4 className={s.dashLabel}>Dano central</h4>
+        <p className={s.dashValue}>{mi(dano.total)}</p>
+        <p className={s.dashSub}>Valor da causa · {dano.mesesNegativada} meses com o nome negativado</p>
+        <div className={s.dashViz}>
+          <div className={s.stack} aria-hidden="true">
+            {dano.partes.map((p, i) => <span key={p.label} className={s[`stack_${i}`]} style={{ flexGrow: p.valor }} />)}
+          </div>
+          <ul className={s.legend}>
+            {dano.partes.map((p, i) => (
+              <li key={p.label}>
+                <span className={`${s.legendDot} ${s[`stack_${i}`]}`} />
+                <span className={s.legendLabel}>{p.label}</span>
+                <strong>{mi(p.valor)}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </article>
+    </div>
+  )
+}
+
+function FundDetail({ index, onFact }: { index: number; onFact: (i: number) => void }) {
+  const f = fundamentos[index]
+  return (
+    <>
+      <div className={s.drawerHead}>
+        <span className={s.drawerKicker}>Fundamento legal</span>
+        <h3 className={s.drawerTitle}>{f.ref}</h3>
+        <span className={`${s.chip} ${s.chipViolet}`}>{f.tema}</span>
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Texto</h4>
+        <blockquote className={s.lawText}>{f.texto}</blockquote>
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Aplicação ao caso</h4>
+        <p className={`${s.drawerText} ${s.drawerTese}`}>{f.aplicacao}</p>
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Fatos que sustenta · {f.fatos.length}</h4>
+        <div className={s.docList}>
+          {f.fatos.map(i => (
+            <button key={i} className={s.docRow} onClick={() => onFact(i)}>
+              <span className={s.factNum}>{pad(i + 1)}</span>
+              <span className={s.docRowBody}>
+                <span className={s.docRowName}>{factData[i].title}</span>
+                <StatusChip k={factData[i].statusKey} />
+              </span>
+              <ChevronRight size={20} className={s.rowArrow} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
 }
 
 function DocList({ docs, onDoc }: { docs: { name: string; meta: string; icon: string }[]; onDoc: (name: string) => void }) {

@@ -84,15 +84,61 @@ export const teseCentral =
 export interface Fundamento {
   ref: string
   tema: string
+  /** Texto da norma ou do enunciado */
+  texto: string
+  /** Como o fundamento sustenta a tese no caso */
+  aplicacao: string
+  /** Índices (base 0) dos fatos em factData que o fundamento sustenta */
+  fatos: number[]
 }
 
 export const fundamentos: Fundamento[] = [
-  { ref: 'CC, art. 422',     tema: 'Boa-fé objetiva' },
-  { ref: 'CC, art. 476',     tema: 'Exceção do contrato não cumprido' },
-  { ref: 'CC, art. 403',     tema: 'Nexo causal' },
-  { ref: 'Súmula 227 STJ',   tema: 'Dano moral à pessoa jurídica' },
-  { ref: 'Súmula 385 STJ',   tema: 'Inscrição indevida em cadastro' },
+  {
+    ref: 'CC, art. 422', tema: 'Boa-fé objetiva',
+    texto: 'Os contratantes são obrigados a guardar, assim na conclusão do contrato, como em sua execução, os princípios de probidade e boa-fé.',
+    aplicacao: 'O bloqueio sem aviso, contrariando a cláusula 6.1, e o vencimento antecipado logo após a renegociação rompem o dever de lealdade na execução do contrato.',
+    fatos: [0, 1, 6],
+  },
+  {
+    ref: 'CC, art. 476', tema: 'Exceção do contrato não cumprido',
+    texto: 'Nos contratos bilaterais, nenhum dos contratantes, antes de cumprida a sua obrigação, pode exigir o implemento da do outro.',
+    aplicacao: 'A Meridian pagou em dia por 26 meses. Quem descumpriu primeiro foi o Banco, ao travar a conta, e por isso não podia exigir o vencimento antecipado.',
+    fatos: [8, 4, 1],
+  },
+  {
+    ref: 'CC, art. 403', tema: 'Nexo causal',
+    texto: 'Ainda que a inexecução resulte de dolo do devedor, as perdas e danos só incluem os prejuízos efetivos e os lucros cessantes por efeito dela direto e imediato.',
+    aplicacao: 'O cancelamento dos 3 contratos comerciais decorre diretamente do bloqueio da conta, o que liga a conduta do Banco à perda de R$ 6,8 milhões.',
+    fatos: [5, 10],
+  },
+  {
+    ref: 'Súmula 227 STJ', tema: 'Dano moral à pessoa jurídica',
+    texto: 'A pessoa jurídica pode sofrer dano moral.',
+    aplicacao: 'A negativação e a ruptura com parceiros comerciais abalaram a reputação da Meridian no mercado, o que autoriza a indenização por dano moral.',
+    fatos: [9],
+  },
+  {
+    ref: 'Súmula 385 STJ', tema: 'Inscrição indevida em cadastro',
+    texto: 'Da anotação irregular em cadastro de proteção ao crédito, não cabe indenização por dano moral, quando preexistente legítima inscrição, ressalvado o direito ao cancelamento.',
+    aplicacao: 'A Meridian não tinha nenhuma inscrição anterior. A súmula, portanto, não afasta o dano: a negativação de R$ 4,1 milhões foi a única e é indevida.',
+    fatos: [3, 9],
+  },
 ]
+
+/** Mini dashboard do contexto (valores em milhões de reais) */
+export const painel = {
+  credito: { valor: 8, taxa: 'CDI + 3,2% a.a.', inicio: 'mar. 2019', mesesEmDia: 26 },
+  bloqueio: { data: '14 jun. 2021', avisoExigido: 10, avisoDado: 0, tedTravada: 3.2, diasAteVencimento: 21 },
+  dano: {
+    total: 12.4,
+    partes: [
+      { label: 'Lucros cessantes (3 contratos)', valor: 6.8 },
+      { label: 'Dano moral e reputacional', valor: 4.82 },
+      { label: 'Encargos sem base contratual', valor: 0.78 },
+    ],
+    mesesNegativada: 7,
+  },
+}
 
 export const contexto = [
   { label: 'Relação contratual',   value: 'Contrato de crédito rotativo de R$ 8 milhões, CDI + 3,2% a.a., celebrado em março de 2019.' },
