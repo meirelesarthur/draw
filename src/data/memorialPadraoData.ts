@@ -32,6 +32,74 @@ export interface Fact {
   docs: FactDoc[]
 }
 
+/* ── CASO: DADOS GERAIS ── */
+
+export const caso = {
+  titulo: 'Grupo Meridian × Banco Atlântico',
+  acao: 'Ação de Responsabilidade Civil c/c Indenização',
+  processo: '0082341-14.2022.8.26.0100',
+  fase: 'Instrução probatória',
+  vara: '3ª Vara Cível de São Paulo',
+}
+
+export interface MetaCard {
+  label: string
+  value: string
+  tone?: 'money' | 'attention'
+}
+
+export const metaCards: MetaCard[] = [
+  { label: 'Processo',          value: '0082341-14.2022.8.26.0100' },
+  { label: 'Ajuizado em',       value: '08 set. 2022' },
+  { label: 'Juízo',             value: '3ª Vara Cível de São Paulo' },
+  { label: 'Valor da causa',    value: 'R$ 12,4 milhões', tone: 'money' },
+  { label: 'Próxima audiência', value: '18 jun. 2025',    tone: 'attention' },
+]
+
+export interface Parte {
+  polo: 'Autora' | 'Ré'
+  nome: string
+  qualificacao: string
+  representante: string
+}
+
+export const partes: Parte[] = [
+  {
+    polo: 'Autora',
+    nome: 'Grupo Meridian Participações S.A.',
+    qualificacao: 'Pessoa jurídica de direito privado · Holding de participações',
+    representante: 'Representada por seu sócio-administrador',
+  },
+  {
+    polo: 'Ré',
+    nome: 'Banco Atlântico S.A.',
+    qualificacao: 'Instituição financeira · Credora no contrato de crédito rotativo',
+    representante: 'Representado por seus procuradores constituídos',
+  },
+]
+
+export const teseCentral =
+  'O Banco Atlântico violou a cláusula de boa-fé contratual ao bloquear unilateralmente a conta operacional da Meridian, declarar vencimento antecipado indevido e inscrever a empresa no SERASA durante litígio ativo, causando prejuízos materiais e morais estimados em R$ 12,4 milhões.'
+
+export interface Fundamento {
+  ref: string
+  tema: string
+}
+
+export const fundamentos: Fundamento[] = [
+  { ref: 'CC, art. 422',     tema: 'Boa-fé objetiva' },
+  { ref: 'CC, art. 476',     tema: 'Exceção do contrato não cumprido' },
+  { ref: 'CC, art. 403',     tema: 'Nexo causal' },
+  { ref: 'Súmula 227 STJ',   tema: 'Dano moral à pessoa jurídica' },
+  { ref: 'Súmula 385 STJ',   tema: 'Inscrição indevida em cadastro' },
+]
+
+export const contexto = [
+  { label: 'Relação contratual',   value: 'Contrato de crédito rotativo de R$ 8 milhões, CDI + 3,2% a.a., celebrado em março de 2019.' },
+  { label: 'Evento desencadeador', value: 'Bloqueio unilateral da conta em 14/06/2021, sem a notificação prévia de 10 dias exigida pela cláusula 6.1.' },
+  { label: 'Dano central',         value: 'Cancelamento de 3 contratos comerciais e inscrição indevida no SERASA por 7 meses.' },
+]
+
 export const tlData: TlEvent[] = [
   {
     date: '15 mar. 2019', type: 'key', title: 'Contrato de crédito rotativo',

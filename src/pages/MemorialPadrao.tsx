@@ -1,500 +1,604 @@
-import { useState, useRef } from 'react'
+import { useMemo, useState, useEffect } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import {
+  LayoutGrid, Scale, Clock3, FolderOpen, ArrowLeft, LogOut, X, ChevronRight,
+  Paperclip, TriangleAlert, UserRound, Search, Folder, FileText, Mail, Banknote, Gavel,
+} from 'lucide-react'
 import { sair } from '../auth/auth'
-import { tlData, factData } from '../data/memorialPadraoData'
-import TimelineVertical from '../components/TimelineVertical'
-import CountUp from '../components/CountUp'
-import { ParticleCard, GlobalSpotlight } from '../components/MagicBento'
-import logoDraw from '../assets/logo-draw-light.svg'
-import styles from './MemorialPadrao.module.css'
+import {
+  caso, metaCards, partes, teseCentral, fundamentos, contexto, tlData, factData,
+} from '../data/memorialPadraoData'
+import type { Fact, TlEvent } from '../data/memorialPadraoData'
+import logoDraw from '../assets/logo-draw.svg'
+import s from './MemorialPadrao.module.css'
 
-type Filter = 'todos' | 'controvertido' | 'incontroverso' | 'pendente'
-type Section = 'resumo' | 'timeline' | 'fatos' | 'provas' | 'criticos' | 'anexos'
+type Section = 'resumo' | 'fatos' | 'timeline' | 'provas'
+type StatusKey = Fact['statusKey']
+type Filter = 'todos' | StatusKey
+type DocCat = 'contratos' | 'financeiro' | 'judicial' | 'comunicacoes'
 
-const NAV = [
-  { id: 'resumo'   as Section, label: 'Resumo Executivo',   icon: IconResumo   },
-  { id: 'timeline' as Section, label: 'Linha do Tempo',      icon: IconTimeline },
-  { id: 'fatos'    as Section, label: 'Fatos do Caso',       icon: IconFatos    },
-  { id: 'provas'   as Section, label: 'Provas e Documentos', icon: IconProvas   },
-  { id: 'criticos' as Section, label: 'Pontos Críticos',     icon: IconCriticos },
-  { id: 'anexos'   as Section, label: 'Anexos',              icon: IconAnexos   },
+const NAV: { id: Section; label: string; icon: typeof LayoutGrid }[] = [
+  { id: 'resumo',   label: 'Resumo executivo',    icon: LayoutGrid },
+  { id: 'fatos',    label: 'Fatos do caso',       icon: Scale },
+  { id: 'timeline', label: 'Linha do tempo',      icon: Clock3 },
+  { id: 'provas',   label: 'Provas e documentos', icon: FolderOpen },
 ]
+
+const STATUS_LABEL: Record<StatusKey, string> = {
+  controvertido: 'Controvertido',
+  incontroverso: 'Incontroverso',
+  pendente: 'A provar',
+}
+
+const STATUS_PLURAL: Record<StatusKey, string> = {
+  controvertido: 'Controvertidos',
+  incontroverso: 'Incontroversos',
+  pendente: 'A provar',
+}
+
+const CAT_BY_ICON: Record<string, DocCat> = {
+  'ic-c': 'contratos', 'ic-f': 'financeiro', 'ic-j': 'judicial', 'ic-e': 'comunicacoes',
+}
+
+const CATS: { id: DocCat; label: string; icon: typeof Folder }[] = [
+  { id: 'contratos',    label: 'Contratos',    icon: FileText },
+  { id: 'financeiro',   label: 'Financeiro',   icon: Banknote },
+  { id: 'judicial',     label: 'Judicial',     icon: Gavel },
+  { id: 'comunicacoes', label: 'Comunicações', icon: Mail },
+]
+
+interface DocEntry {
+  name: string
+  meta: string
+  url?: string
+  cat: DocCat
+  sources: string[]
+}
+
+type Panel =
+  | { kind: 'fact'; index: number }
+  | { kind: 'event'; index: number }
+  | { kind: 'doc'; name: string }
+  | null
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const isAvailable = (url?: string) => !!url && url !== '#'
 
 export default function MemorialPadrao() {
   const navigate = useNavigate()
-  const mainRef = useRef<HTMLElement>(null)
-  const [activeSection, setActiveSection] = useState<Section>('resumo')
+  const [section, setSection] = useState<Section>('resumo')
   const [filter, setFilter] = useState<Filter>('todos')
-  const [openFact, setOpenFact] = useState<number | null>(null)
+  const [panel, setPanel] = useState<Panel>(null)
+  const [statusModal, setStatusModal] = useState<StatusKey | null>(null)
+  const [docCat, setDocCat] = useState<DocCat | 'todas'>('todas')
+  const [docQuery, setDocQuery] = useState('')
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setPanel(null); setStatusModal(null) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  function goTo(id: Section, nextFilter?: Filter) {
+    setSection(id)
+    setPanel(null)
+    setStatusModal(null)
+    if (nextFilter) setFilter(nextFilter)
+    window.scrollTo({ top: 0 })
+  }
 
   function handleSair() { sair(); navigate('/login', { replace: true }) }
 
-  function goTo(id: Section) {
-    setActiveSection(id)
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }
+  const counts = useMemo(() => ({
+    controvertido: factData.filter(f => f.statusKey === 'controvertido').length,
+    incontroverso: factData.filter(f => f.statusKey === 'incontroverso').length,
+    pendente:      factData.filter(f => f.statusKey === 'pendente').length,
+  }), [])
 
-  const visibleFacts  = factData.filter(f => filter === 'todos' || f.statusKey === filter)
-  const controversos  = factData.filter(f => f.statusKey === 'controvertido' || f.statusKey === 'pendente')
-  const nControvertido = factData.filter(f => f.statusKey === 'controvertido').length
-  const nIncontro      = factData.filter(f => f.statusKey === 'incontroverso').length
-  const nPend          = factData.filter(f => f.statusKey === 'pendente').length
+  const criticos = factData
+    .map((f, i) => ({ f, i }))
+    .filter(({ f }) => f.statusKey !== 'incontroverso')
 
-  const allDocs = [
-    ...tlData.flatMap(e => e.docs.map(d => ({ ...d, source: e.title }))),
-    ...factData.flatMap(f => f.docs.map(d => ({ ...d, source: f.title }))),
-  ].filter((d, i, arr) => arr.findIndex(x => x.name === d.name) === i)
+  const docs = useMemo<DocEntry[]>(() => {
+    const map = new Map<string, DocEntry>()
+    const add = (d: { name: string; meta: string; url?: string; icon: string }, source: string) => {
+      const found = map.get(d.name)
+      if (found) { if (!found.sources.includes(source)) found.sources.push(source); return }
+      map.set(d.name, { name: d.name, meta: d.meta, url: d.url, cat: CAT_BY_ICON[d.icon] ?? 'judicial', sources: [source] })
+    }
+    tlData.forEach(e => e.docs.forEach(d => add(d, e.title)))
+    factData.forEach(f => f.docs.forEach(d => add(d, f.title)))
+    return [...map.values()]
+  }, [])
+
+  const visibleDocs = docs.filter(d =>
+    (docCat === 'todas' || d.cat === docCat) &&
+    (!docQuery.trim() || d.name.toLowerCase().includes(docQuery.trim().toLowerCase())))
+
+  const visibleFacts = factData
+    .map((f, i) => ({ f, i }))
+    .filter(({ f }) => filter === 'todos' || f.statusKey === filter)
 
   return (
-    <div className={styles.layout}>
+    <div className={s.layout}>
 
       {/* ── SIDEBAR ── */}
-      <aside className={styles.sidebar}>
-        <div className={styles.sidebarTop}>
-          <div className={styles.sidebarBrand}>
-            <img src={logoDraw} alt="Draw the Law" className={styles.brandLogoImg} />
-          </div>
+      <aside className={s.sidebar}>
+        <img src={logoDraw} alt="Draw the Law" className={s.logo} />
 
-          <div className={styles.binder}>
-            <span className={styles.binderLabel}>BINDER DO CASO</span>
-            <p className={styles.binderTitle}>Grupo Meridian vs. Banco Atlântico S.A.</p>
-            <p className={styles.binderProcess}>Proc. nº 0082341-14.2022.8.26.0100</p>
-          </div>
-
-          <div className={styles.sidebarDivider} />
-
-          <nav className={styles.nav}>
-            {NAV.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                className={`${styles.navItem} ${activeSection === id ? styles.navItemActive : ''}`}
-                onClick={() => goTo(id)}
-              >
-                <span className={styles.navIcon}><Icon /></span>
-                <span className={styles.navLabel}>{label}</span>
-              </button>
-            ))}
-          </nav>
+        <div className={s.caseBlock}>
+          <span className={s.caseLabel}>Caso</span>
+          <p className={s.caseName}>{caso.titulo}</p>
+          <p className={s.caseProc}>Proc. {caso.processo}</p>
         </div>
 
-        <div className={styles.sidebarBottom}>
-          <div className={styles.sidebarMeta}>
-            <span className={styles.metaLine}>3ª Vara Cível · São Paulo</span>
-            <span className={styles.metaLine}>Instrução probatória</span>
-          </div>
-          <div className={styles.sidebarActions}>
-            <button className={styles.btnHub} onClick={() => navigate('/')}>← Hub</button>
-            <button className={styles.btnSair} onClick={handleSair}>Sair</button>
-          </div>
+        <nav className={s.nav} aria-label="Seções do memorial">
+          {NAV.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              className={`${s.navItem} ${section === id ? s.navActive : ''}`}
+              onClick={() => goTo(id)}
+              aria-current={section === id ? 'page' : undefined}
+            >
+              <Icon size={20} strokeWidth={1.75} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className={s.sidebarFoot}>
+          <button className={s.footBtn} onClick={() => navigate('/')}>
+            <ArrowLeft size={18} strokeWidth={1.75} /> Voltar ao hub
+          </button>
+          <button className={s.footBtn} onClick={handleSair}>
+            <LogOut size={18} strokeWidth={1.75} /> Sair
+          </button>
         </div>
       </aside>
 
       {/* ── MAIN ── */}
-      <main ref={mainRef} className={`${styles.main} mb-bento-section`}>
-        <GlobalSpotlight gridRef={mainRef} />
+      <main className={s.main}>
+        <div key={section} className={s.page}>
 
-        {/* PAGE HEADER */}
-        <div className={styles.pageHeader}>
-          <div className={styles.pageHeaderInner}>
-            <div>
-              <p className={styles.pageEyebrow}>MEMORIAL DIGITAL</p>
-              <h1 className={styles.pageTitle}>
-                Grupo Meridian <span className={styles.versus}>×</span> Banco Atlântico
-              </h1>
-              <p className={styles.pageSub}>
-                Ação de Responsabilidade Civil c/c Indenização &nbsp;·&nbsp; 3ª Vara Cível de São Paulo
-              </p>
-            </div>
-            <div className={styles.headerBadges}>
-              <span className={styles.badgePhase}>Instrução probatória</span>
-              <span className={styles.badgeStatus}>Contencioso</span>
-            </div>
-          </div>
-        </div>
+          {(section === 'resumo' || section === 'fatos') && <CaseHeader />}
 
-        {/* META STRIP */}
-        <div className={styles.metaStrip}>
-          {[
-            { label: 'Processo',          value: '0082341-14.2022.8.26.0100' },
-            { label: 'Ajuizado em',       value: '08 set. 2022' },
-            { label: 'Valor da causa',    value: 'R$ 12,4 milhões' },
-            { label: 'Fase',              value: 'Instrução probatória' },
-            { label: 'Próx. audiência',   value: '18 jun. 2025', highlight: true },
-            { label: 'Fatos controvertidos', value: '6 de 11' },
-          ].map(m => (
-            <div key={m.label} className={styles.metaItem}>
-              <span className={styles.metaLabel}>{m.label}</span>
-              <span className={`${styles.metaValue} ${m.highlight ? styles.metaHighlight : ''}`}>{m.value}</span>
-            </div>
-          ))}
-        </div>
+          {/* ─── RESUMO EXECUTIVO ─── */}
+          {section === 'resumo' && (
+            <>
+              <Block title="Tese central">
+                <div className={s.tese}>
+                  <span className={s.teseIcon}><TriangleAlert size={22} strokeWidth={1.75} /></span>
+                  <p className={s.teseText}>{teseCentral}</p>
+                </div>
+              </Block>
 
-        {/* ── PAGES ── */}
-        <div className={styles.content}>
-          <div key={activeSection} className={styles.page}>
+              <Block title="Partes">
+                <div className={s.partes}>
+                  {partes.map((p, i) => (
+                    <div key={p.nome} className={s.parte}>
+                      <span className={s.parteAvatar}><UserRound size={26} strokeWidth={1.6} /></span>
+                      <div className={s.parteBody}>
+                        <span className={`${s.chip} ${i === 0 ? s.chipViolet : s.chipNeutral}`}>{p.polo}</span>
+                        <p className={s.parteNome}>{p.nome}</p>
+                        <p className={s.parteInfo}>{p.qualificacao}</p>
+                        <p className={s.parteInfo}>{p.representante}</p>
+                      </div>
+                    </div>
+                  ))}
+                  <span className={s.versus} aria-hidden="true">×</span>
+                </div>
+              </Block>
 
-            {/* ─── RESUMO EXECUTIVO ─── */}
-            {activeSection === 'resumo' && (
-              <>
-                <SectionHeader label="Resumo Executivo" count="Visão geral completa" />
-
-                {/* Exec cards */}
-                <div className={styles.resumoGrid}>
-                  <div className={`${styles.resumoCard} ${styles.resumoCardTese}`}>
-                    <span className={styles.resumoCardEyebrow}>TESE CENTRAL</span>
-                    <p className={styles.resumoCardText}>
-                      O Banco Atlântico violou a cláusula de boa-fé contratual ao bloquear
-                      unilateralmente a conta operacional da Meridian, declarar vencimento
-                      antecipado indevido e inscrever a empresa no SERASA durante litígio ativo,
-                      causando prejuízos materiais e morais estimados em R$ 12,4 milhões.
-                    </p>
-                  </div>
-                  {[
-                    { label: 'Partes',               value: 'Grupo Meridian Participações S.A. vs. Banco Atlântico S.A.' },
-                    { label: 'Relação contratual',   value: 'Contrato de crédito rotativo R$ 8M · CDI +3,2% a.a. · Celebrado em março de 2019' },
-                    { label: 'Evento desencadeador', value: 'Bloqueio unilateral da conta em 14/06/2021 sem notificação prévia de 10 dias exigida pela cl. 6.1' },
-                    { label: 'Dano central',         value: 'Cancelamento de 3 contratos comerciais + inscrição indevida no SERASA por 7 meses' },
-                    { label: 'Fundamento legal',     value: 'CC art. 422 (boa-fé), art. 476 (exceptio), art. 403 (nexo causal), Súmulas STJ 227 e 385' },
-                  ].map(r => (
-                    <ParticleCard key={r.label} className={`${styles.resumoCard} magic-bento-card`}>
-                      <span className={styles.resumoCardLabel}>{r.label}</span>
-                      <p className={styles.resumoCardValue}>{r.value}</p>
-                    </ParticleCard>
+              <Block title="Fundamento legal">
+                <div className={s.fundamentos}>
+                  {fundamentos.map(f => (
+                    <div key={f.ref} className={s.fundamento}>
+                      <span className={s.fundamentoRef}>{f.ref}</span>
+                      <span className={s.fundamentoTema}>{f.tema}</span>
+                    </div>
                   ))}
                 </div>
-
-                {/* Two-column: mini timeline + fatos overview */}
-                <div className={styles.resumoTwoCol}>
-
-                  {/* Mini Timeline */}
-                  <div className={styles.resumoCol}>
-                    <SubHeader label="Linha do Tempo" action="Ver tudo" onAction={() => goTo('timeline')} />
-                    <div className={styles.miniTl}>
-                      {tlData.map((ev, i) => (
-                        <div key={i} className={styles.miniTlItem}>
-                          <span className={styles.miniTlDate}>{ev.date}</span>
-                          <span className={`${styles.miniTlDot}
-                            ${ev.type === 'key'   ? styles.miniTlDotKey   : ''}
-                            ${ev.type === 'alert' ? styles.miniTlDotAlert : ''}`}
-                          />
-                          <span className={styles.miniTlTitle}>{ev.title}</span>
-                          {ev.type !== 'normal' && (
-                            <span className={`${styles.miniTlTag}
-                              ${ev.type === 'key'   ? styles.tagKey   : ''}
-                              ${ev.type === 'alert' ? styles.tagAlert : ''}`}
-                            >
-                              {ev.type === 'key' ? 'Marco' : 'Crítico'}
-                            </span>
-                          )}
-                        </div>
-                      ))}
+                <div className={s.contexto}>
+                  {contexto.map(c => (
+                    <div key={c.label} className={s.contextoItem}>
+                      <h4 className={s.contextoLabel}>{c.label}</h4>
+                      <p className={s.contextoText}>{c.value}</p>
                     </div>
-                  </div>
-
-                  {/* Fatos overview */}
-                  <div className={styles.resumoCol}>
-                    <SubHeader label="Fatos do Caso" action="Ver tudo" onAction={() => goTo('fatos')} />
-
-                    {/* Stats */}
-                    <div className={styles.fatosStats}>
-                      <div className={styles.fatosStat}>
-                        <CountUp to={nControvertido} duration={1.2} delay={0.1} className={`${styles.fatosStatNum} ${styles.numContro}`} />
-                        <span className={styles.fatosStatLabel}>Controvertidos</span>
-                      </div>
-                      <div className={styles.fatosStat}>
-                        <CountUp to={nIncontro} duration={1.2} delay={0.25} className={`${styles.fatosStatNum} ${styles.numIncontro}`} />
-                        <span className={styles.fatosStatLabel}>Incontroversos</span>
-                      </div>
-                      <div className={styles.fatosStat}>
-                        <CountUp to={nPend} duration={1.2} delay={0.4} className={`${styles.fatosStatNum} ${styles.numPend}`} />
-                        <span className={styles.fatosStatLabel}>A provar</span>
-                      </div>
-                    </div>
-
-                    {/* Compact fatos list */}
-                    <div className={styles.fatosCompact}>
-                      {factData.map((fact, i) => (
-                        <button
-                          key={i}
-                          className={styles.fatosCompactItem}
-                          onClick={() => { setOpenFact(i) }}
-                        >
-                          <span className={`${styles.fatosCompactStatus}
-                            ${fact.statusKey === 'controvertido' ? styles.stContro : ''}
-                            ${fact.statusKey === 'incontroverso' ? styles.stIncontro : ''}
-                            ${fact.statusKey === 'pendente'      ? styles.stPend : ''}`}
-                          >
-                            {fact.status}
-                          </span>
-                          <span className={styles.fatosCompactTitle}>{fact.title}</span>
-                          <span className={styles.fatosCompactArrow}>›</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  ))}
                 </div>
+              </Block>
 
-                {/* Pontos críticos */}
-                <div className={styles.resumoSection}>
-                  <SubHeader label="Pontos Críticos" action="Ver tudo" onAction={() => goTo('criticos')} />
-                  <div className={styles.criticosGrid}>
-                    {controversos.map((fact, i) => (
-                      <ParticleCard key={i} className={`${styles.criticoCard} ${fact.statusKey === 'pendente' ? styles.criticoPend : ''} magic-bento-card`}>
-                        <span className={styles.criticoNum}>{String(factData.indexOf(fact) + 1).padStart(2, '0')}</span>
-                        <div className={styles.criticoHeader}>
-                          <span className={`${styles.criticoStatus} ${fact.statusKey === 'pendente' ? styles.criticoStatusPend : ''}`}>
-                            {fact.status}
-                          </span>
-                        </div>
-                        <p className={styles.criticoTitle}>{fact.title}</p>
-                        <p className={styles.criticoTese}>{fact.tese}</p>
-                        <div className={styles.criticoDocs}>
-                          {fact.docs.map((d, di) => (
-                            <span key={di} className={styles.criticoDoc}>
-                              <span className={`${styles.criticoDocIcon} ${styles[d.icon as keyof typeof styles]}`}>{d.l}</span>
-                              {d.name}
-                            </span>
-                          ))}
-                        </div>
-                      </ParticleCard>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* ─── LINHA DO TEMPO ─── */}
-            {activeSection === 'timeline' && (
-              <>
-                <SectionHeader label="Linha do Tempo" count={`${tlData.length} eventos`} />
-                <TimelineVertical items={tlData} />
-              </>
-            )}
-
-            {/* ─── FATOS DO CASO ─── */}
-            {activeSection === 'fatos' && (
-              <>
-                <SectionHeader label="Fatos do Caso" count={`${factData.length} fatos mapeados`} />
-                <div className={styles.filterBar}>
-                  {([
-                    { key: 'todos',        label: 'Todos' },
-                    { key: 'controvertido',label: 'Controvertidos' },
-                    { key: 'incontroverso',label: 'Incontroversos' },
-                    { key: 'pendente',     label: 'A provar' },
-                  ] as { key: Filter; label: string }[]).map(f => (
+              <Block title="Fatos em números" hint="Clique em um indicador para ver os fatos">
+                <div className={s.numbers}>
+                  {(['controvertido', 'incontroverso', 'pendente'] as StatusKey[]).map(k => (
                     <button
-                      key={f.key}
-                      className={`${styles.filt} ${filter === f.key ? styles.filtActive : ''}`}
-                      onClick={() => setFilter(f.key)}
+                      key={k}
+                      className={`${s.numberCard} ${k === 'controvertido' ? s.numberCardStrong : ''}`}
+                      onClick={() => setStatusModal(k)}
                     >
-                      {f.label}
-                      <span className={styles.filtCount}>
-                        {f.key === 'todos' ? factData.length
-                          : factData.filter(x => x.statusKey === f.key).length}
-                      </span>
+                      <span className={s.numberValue}>{counts[k]}</span>
+                      <span className={s.numberLabel}>{STATUS_PLURAL[k]}</span>
+                      <span className={s.numberAction}>Ver fatos <ChevronRight size={18} /></span>
                     </button>
                   ))}
                 </div>
-                <div className={styles.factsGrid}>
-                  {visibleFacts.map((fact) => {
-                    const num   = factData.indexOf(fact) + 1
-                    const stKey = fact.statusKey
-                    return (
-                      <ParticleCard
-                        key={fact.title}
-                        className={`${styles.factCard}
-                            ${stKey === 'controvertido' ? styles.fcContro  : ''}
-                            ${stKey === 'incontroverso' ? styles.fcIncontro: ''}
-                            ${stKey === 'pendente'      ? styles.fcPend    : ''} magic-bento-card`}
-                        onClick={() => setOpenFact(factData.indexOf(fact))}
-                      >
-                        <span className={styles.factNum}>{String(num).padStart(2, '0')}</span>
-                        <div className={`${styles.factStatus}
-                            ${stKey === 'controvertido' ? styles.stContro  : ''}
-                            ${stKey === 'incontroverso' ? styles.stIncontro: ''}
-                            ${stKey === 'pendente'      ? styles.stPend    : ''}`}>
-                          {fact.status}
-                        </div>
-                        <p className={styles.factTitle}>{fact.title}</p>
-                        <p className={styles.factDesc}>{fact.desc}</p>
-                        <div className={styles.factTags}>
-                          {fact.docs.slice(0, 3).map((d, di) => (
-                            <span key={di} className={styles.factTag}>{d.l} · {d.name.split(' ').slice(0, 3).join(' ')}</span>
-                          ))}
-                        </div>
-                      </ParticleCard>
-                    )
-                  })}
-                </div>
-              </>
-            )}
+              </Block>
 
-            {/* ─── PROVAS E DOCUMENTOS ─── */}
-            {activeSection === 'provas' && (
-              <>
-                <SectionHeader label="Provas e Documentos" count={`${allDocs.length} documentos`} />
-                <div className={styles.docsGrid}>
-                  {allDocs.map((doc, i) => (
-                    <ParticleCard key={i} className={`${styles.docCard} magic-bento-card`}>
-                      <div className={`${styles.docIcon} ${styles[doc.icon as keyof typeof styles]}`}>{doc.l}</div>
-                      <div className={styles.docInfo}>
-                        <p className={styles.docName}>{doc.name}</p>
-                        <p className={styles.docMeta}>{doc.meta}</p>
-                        <p className={styles.docSource}>{doc.source}</p>
-                      </div>
-                      <span
-                        className={styles.docAction}
-                        style={(doc as any).url === '#' ? { color: '#c0b0a8', cursor: 'default' } : {}}
-                      >
-                        {(doc as any).url === '#' ? 'Pendente' : 'Abrir →'}
+              <Block title="Pontos críticos" hint={`${criticos.length} pontos exigem atenção`}>
+                <div className={s.criticos}>
+                  {criticos.map(({ f, i }) => (
+                    <button key={f.title} className={s.critico} onClick={() => setPanel({ kind: 'fact', index: i })}>
+                      <span className={s.criticoIcon}><TriangleAlert size={20} strokeWidth={1.75} /></span>
+                      <span className={s.criticoNum}>{pad(i + 1)}</span>
+                      <span className={s.criticoTitle}>{f.title}</span>
+                      <ChevronRight size={20} className={s.rowArrow} />
+                    </button>
+                  ))}
+                </div>
+              </Block>
+
+              <Block title="Linha do tempo" action={{ label: 'Ver linha do tempo completa', onClick: () => goTo('timeline') }}>
+                <div className={s.miniTl}>
+                  {tlData.map((ev, i) => (
+                    <button
+                      key={ev.title}
+                      className={`${s.miniTlItem} ${s[`tone_${ev.type}`]}`}
+                      onClick={() => { goTo('timeline'); setPanel({ kind: 'event', index: i }) }}
+                    >
+                      <span className={s.miniTlDot} />
+                      <span className={s.miniTlDate}>{ev.date}</span>
+                      <span className={s.miniTlTitle}>{ev.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </Block>
+            </>
+          )}
+
+          {/* ─── FATOS DO CASO ─── */}
+          {section === 'fatos' && (
+            <Block title="Fatos do caso" hint={`${factData.length} fatos mapeados · clique em um fato para ver descrição, tese e provas`}>
+              <div className={s.filters} role="tablist">
+                {(['todos', 'controvertido', 'incontroverso', 'pendente'] as Filter[]).map(k => (
+                  <button
+                    key={k}
+                    role="tab"
+                    aria-selected={filter === k}
+                    className={`${s.filter} ${filter === k ? s.filterActive : ''}`}
+                    onClick={() => setFilter(k)}
+                  >
+                    {k === 'todos' ? 'Todos' : STATUS_PLURAL[k]}
+                    <span className={s.filterCount}>{k === 'todos' ? factData.length : counts[k]}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className={s.facts}>
+                {visibleFacts.map(({ f, i }) => (
+                  <button
+                    key={f.title}
+                    className={`${s.fact} ${f.statusKey === 'controvertido' ? s.factContro : ''}`}
+                    onClick={() => setPanel({ kind: 'fact', index: i })}
+                  >
+                    <span className={s.factNum}>{pad(i + 1)}</span>
+                    <span className={s.factBody}>
+                      <span className={s.factTitle}>{f.title}</span>
+                      <span className={s.factFoot}>
+                        <StatusChip k={f.statusKey} />
+                        <span className={s.factDocs}><Paperclip size={16} /> {f.docs.length} {f.docs.length === 1 ? 'documento' : 'documentos'}</span>
+                        <span className={s.factMore}>Ver detalhes <ChevronRight size={18} /></span>
                       </span>
-                    </ParticleCard>
-                  ))}
-                </div>
-              </>
-            )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </Block>
+          )}
 
-            {/* ─── PONTOS CRÍTICOS ─── */}
-            {activeSection === 'criticos' && (
-              <>
-                <SectionHeader label="Pontos Críticos" count={`${controversos.length} itens`} />
-                <div className={styles.criticosGrid}>
-                  {controversos.map((fact, i) => (
-                    <ParticleCard key={i} className={`${styles.criticoCard} ${fact.statusKey === 'pendente' ? styles.criticoPend : ''} magic-bento-card`}>
-                      <span className={styles.criticoNum}>{String(factData.indexOf(fact) + 1).padStart(2, '0')}</span>
-                      <div className={styles.criticoHeader}>
-                        <span className={`${styles.criticoStatus} ${fact.statusKey === 'pendente' ? styles.criticoStatusPend : ''}`}>
-                          {fact.status}
+          {/* ─── LINHA DO TEMPO ─── */}
+          {section === 'timeline' && (
+            <>
+              <PageTitle title="Linha do tempo" sub={`${tlData.length} eventos · clique em um evento para ver o detalhamento`} />
+              <ol className={s.tl}>
+                {tlData.map((ev, i) => {
+                  const active = panel?.kind === 'event' && panel.index === i
+                  return (
+                    <li key={ev.title} className={`${s.tlItem} ${s[`tone_${ev.type}`]}`}>
+                      <time className={s.tlDate}>{ev.date}</time>
+                      <span className={s.tlDot} />
+                      <button
+                        className={`${s.tlCard} ${active ? s.tlCardActive : ''}`}
+                        onClick={() => setPanel({ kind: 'event', index: i })}
+                        aria-expanded={active}
+                      >
+                        <span className={s.tlTitle}>{ev.title}</span>
+                        <span className={s.tlFoot}>
+                          {ev.type === 'key' && <span className={`${s.chip} ${s.chipViolet}`}>Marco</span>}
+                          {ev.type === 'alert' && <span className={`${s.chip} ${s.chipRose}`}>Crítico</span>}
+                          <span className={s.factDocs}><Paperclip size={16} /> {ev.docs.length} documentos</span>
+                          <span className={s.factMore}>Ver detalhes <ChevronRight size={18} /></span>
                         </span>
-                      </div>
-                      <p className={styles.criticoTitle}>{fact.title}</p>
-                      <p className={styles.criticoTese}>{fact.tese}</p>
-                      <div className={styles.criticoDocs}>
-                        {fact.docs.map((d, di) => (
-                          <span key={di} className={styles.criticoDoc}>
-                            <span className={`${styles.criticoDocIcon} ${styles[d.icon as keyof typeof styles]}`}>{d.l}</span>
-                            {d.name}
-                          </span>
-                        ))}
-                      </div>
-                    </ParticleCard>
-                  ))}
-                </div>
-              </>
-            )}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+            </>
+          )}
 
-            {/* ─── ANEXOS ─── */}
-            {activeSection === 'anexos' && (
-              <>
-                <SectionHeader label="Anexos" count="0 arquivos" />
-                <div className={styles.emptyState}>
-                  <div className={styles.emptyIcon}><IconAnexos /></div>
-                  <p className={styles.emptyTitle}>Nenhum anexo vinculado</p>
-                  <p className={styles.emptyDesc}>Documentos adicionais poderão ser anexados conforme o processo avança.</p>
-                </div>
-              </>
-            )}
+          {/* ─── PROVAS E DOCUMENTOS (DATA ROOM) ─── */}
+          {section === 'provas' && (
+            <>
+              <PageTitle title="Provas e documentos" sub={`${docs.length} documentos organizados por pasta`} />
 
-          </div>
+              <div className={s.folders}>
+                {CATS.map(c => {
+                  const n = docs.filter(d => d.cat === c.id).length
+                  return (
+                    <button
+                      key={c.id}
+                      className={`${s.folder} ${docCat === c.id ? s.folderActive : ''}`}
+                      onClick={() => setDocCat(p => p === c.id ? 'todas' : c.id)}
+                      aria-pressed={docCat === c.id}
+                    >
+                      <span className={`${s.folderIcon} ${s[`cat_${c.id}`]}`}><Folder size={24} strokeWidth={1.6} /></span>
+                      <span className={s.folderName}>{c.label}</span>
+                      <span className={s.folderCount}>{n} arquivos</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className={s.drToolbar}>
+                <p className={s.drPath}>
+                  <button className={s.crumb} onClick={() => setDocCat('todas')}>Todos os documentos</button>
+                  {docCat !== 'todas' && <><ChevronRight size={18} /> <span>{CATS.find(c => c.id === docCat)?.label}</span></>}
+                </p>
+                <label className={s.search}>
+                  <Search size={18} />
+                  <input
+                    value={docQuery}
+                    onChange={e => setDocQuery(e.target.value)}
+                    placeholder="Buscar documento"
+                    aria-label="Buscar documento"
+                  />
+                </label>
+              </div>
+
+              <div className={s.table} role="table">
+                <div className={`${s.tr} ${s.th}`} role="row">
+                  <span role="columnheader">Nome</span>
+                  <span role="columnheader">Vinculado a</span>
+                  <span role="columnheader">Detalhes</span>
+                  <span role="columnheader">Status</span>
+                </div>
+                {visibleDocs.map(d => {
+                  const Icon = CATS.find(c => c.id === d.cat)?.icon ?? FileText
+                  return (
+                    <button key={d.name} className={s.tr} role="row" onClick={() => setPanel({ kind: 'doc', name: d.name })}>
+                      <span className={s.tdName} role="cell">
+                        <span className={`${s.fileIcon} ${s[`cat_${d.cat}`]}`}><Icon size={18} strokeWidth={1.75} /></span>
+                        {d.name}
+                      </span>
+                      <span role="cell">{d.sources[0]}{d.sources.length > 1 ? ` +${d.sources.length - 1}` : ''}</span>
+                      <span role="cell">{d.meta}</span>
+                      <span role="cell">
+                        <span className={`${s.chip} ${isAvailable(d.url) ? s.chipGreen : s.chipNeutral}`}>
+                          {isAvailable(d.url) ? 'Disponível' : 'Pendente'}
+                        </span>
+                      </span>
+                    </button>
+                  )
+                })}
+                {visibleDocs.length === 0 && <p className={s.empty}>Nenhum documento encontrado.</p>}
+              </div>
+            </>
+          )}
         </div>
       </main>
 
-      {/* ── FACT MODAL ── */}
-      {openFact !== null && (
-        <div
-          className={styles.modalOverlay}
-          onClick={e => e.target === e.currentTarget && setOpenFact(null)}
-        >
-          <div className={styles.modal}>
-            <div className={styles.modalHeader}>
-              <p className={styles.modalNum}>Fato {String(openFact + 1).padStart(2, '0')}</p>
-              <h3 className={styles.modalTitle}>{factData[openFact].title}</h3>
-              <button className={styles.modalClose} onClick={() => setOpenFact(null)}>×</button>
+      {/* ── STATUS MODAL (resumo) ── */}
+      {statusModal && (
+        <div className={s.overlay} onClick={e => e.target === e.currentTarget && setStatusModal(null)}>
+          <div className={s.modal} role="dialog" aria-modal="true" aria-labelledby="status-title">
+            <div className={s.modalHead}>
+              <div>
+                <h3 id="status-title" className={s.modalTitle}>
+                  {counts[statusModal]} fatos {STATUS_PLURAL[statusModal].toLowerCase()}
+                </h3>
+              </div>
+              <button className={s.close} onClick={() => setStatusModal(null)} aria-label="Fechar"><X size={22} /></button>
             </div>
-            <div className={styles.modalBody}>
-              <div className={styles.modalSection}>
-                <p className={styles.modalSectionLabel}>Descrição</p>
-                <p className={styles.modalText}>{factData[openFact].desc}</p>
-              </div>
-              <div className={styles.modalSection}>
-                <p className={styles.modalSectionLabel}>Tese Jurídica</p>
-                <p className={`${styles.modalText} ${styles.modalTese}`}>{factData[openFact].tese}</p>
-              </div>
-              <div className={styles.modalSection}>
-                <p className={styles.modalSectionLabel}>Provas Vinculadas</p>
-                {factData[openFact].docs.map((doc, i) => (
-                  <div key={i} className={styles.modalDoc}>
-                    <div className={`${styles.modalDocIcon} ${styles[doc.icon as keyof typeof styles]}`}>{doc.l}</div>
-                    <div>
-                      <p className={styles.modalDocName}>{doc.name}</p>
-                      <p className={styles.modalDocMeta}>{doc.meta}</p>
-                    </div>
-                    <span className={styles.modalDocBtn}>{doc.url ? 'Abrir →' : 'Pendente'}</span>
-                  </div>
-                ))}
-              </div>
+            <div className={s.modalList}>
+              {factData.map((f, i) => ({ f, i })).filter(({ f }) => f.statusKey === statusModal).map(({ f, i }) => (
+                <button key={f.title} className={s.modalRow} onClick={() => { setStatusModal(null); setPanel({ kind: 'fact', index: i }) }}>
+                  <span className={s.criticoNum}>{pad(i + 1)}</span>
+                  <span className={s.modalRowTitle}>{f.title}</span>
+                  <ChevronRight size={20} className={s.rowArrow} />
+                </button>
+              ))}
             </div>
+            <button className={s.primaryBtn} onClick={() => goTo('fatos', statusModal)}>
+              Abrir em Fatos do caso <ChevronRight size={18} />
+            </button>
           </div>
+        </div>
+      )}
+
+      {/* ── SIDE PANEL ── */}
+      {panel && (
+        <div className={s.overlay} onClick={e => e.target === e.currentTarget && setPanel(null)}>
+          <aside className={s.drawer} role="dialog" aria-modal="true">
+            <button className={`${s.close} ${s.drawerClose}`} onClick={() => setPanel(null)} aria-label="Fechar"><X size={22} /></button>
+            {panel.kind === 'fact' && <FactDetail index={panel.index} onDoc={name => setPanel({ kind: 'doc', name })} />}
+            {panel.kind === 'event' && <EventDetail ev={tlData[panel.index]} onDoc={name => setPanel({ kind: 'doc', name })} />}
+            {panel.kind === 'doc' && <DocDetail doc={docs.find(d => d.name === panel.name)} />}
+          </aside>
         </div>
       )}
     </div>
   )
 }
 
-/* ── SHARED COMPONENTS ── */
+/* ── BLOCOS COMPARTILHADOS ── */
 
-function SectionHeader({ label, count }: { label: string; count: string }) {
+function CaseHeader() {
   return (
-    <div className={styles.sectionHeader}>
-      <h2 className={styles.sectionTitle}>{label}</h2>
-      <span className={styles.sectionCount}>{count}</span>
+    <header className={s.caseHeader}>
+      <div className={s.caseHeaderTop}>
+        <div>
+          <h1 className={s.pageTitle}>{caso.titulo}</h1>
+          <p className={s.pageSub}>{caso.acao}</p>
+        </div>
+        <div className={s.phase}>
+          <span className={s.phaseDot} />
+          <span className={s.phaseText}>
+            <span className={s.phaseLabel}>Fase atual</span>
+            <strong>{caso.fase}</strong>
+          </span>
+        </div>
+      </div>
+      <div className={s.meta}>
+        {metaCards.map(m => (
+          <div key={m.label} className={`${s.metaCard} ${m.tone ? s[`meta_${m.tone}`] : ''}`}>
+            <span className={s.metaLabel}>{m.label}</span>
+            <span className={s.metaValue}>{m.value}</span>
+          </div>
+        ))}
+      </div>
+    </header>
+  )
+}
+
+function PageTitle({ title, sub }: { title: string; sub: string }) {
+  return (
+    <header className={s.pageHead}>
+      <h1 className={s.pageTitle}>{title}</h1>
+      <p className={s.pageSub}>{sub}</p>
+    </header>
+  )
+}
+
+function Block({ title, hint, action, children }: {
+  title: string
+  hint?: string
+  action?: { label: string; onClick: () => void }
+  children: ReactNode
+}) {
+  return (
+    <section className={s.block}>
+      <div className={s.blockHead}>
+        <h2 className={s.blockTitle}>{title}</h2>
+        {hint && <p className={s.blockHint}>{hint}</p>}
+        {action && <button className={s.linkBtn} onClick={action.onClick}>{action.label} <ChevronRight size={18} /></button>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function StatusChip({ k }: { k: StatusKey }) {
+  const tone = k === 'controvertido' ? s.chipVioletSolid : k === 'pendente' ? s.chipRose : s.chipNeutral
+  return <span className={`${s.chip} ${tone}`}>{STATUS_LABEL[k]}</span>
+}
+
+function DocList({ docs, onDoc }: { docs: { name: string; meta: string; icon: string }[]; onDoc: (name: string) => void }) {
+  return (
+    <div className={s.docList}>
+      {docs.map(d => {
+        const cat = CAT_BY_ICON[d.icon] ?? 'judicial'
+        const Icon = CATS.find(c => c.id === cat)?.icon ?? FileText
+        return (
+          <button key={d.name} className={s.docRow} onClick={() => onDoc(d.name)}>
+            <span className={`${s.fileIcon} ${s[`cat_${cat}`]}`}><Icon size={18} strokeWidth={1.75} /></span>
+            <span className={s.docRowBody}>
+              <span className={s.docRowName}>{d.name}</span>
+              <span className={s.docRowMeta}>{d.meta}</span>
+            </span>
+            <ChevronRight size={20} className={s.rowArrow} />
+          </button>
+        )
+      })}
     </div>
   )
 }
 
-function SubHeader({ label, action, onAction }: { label: string; action: string; onAction: () => void }) {
+function FactDetail({ index, onDoc }: { index: number; onDoc: (name: string) => void }) {
+  const f = factData[index]
   return (
-    <div className={styles.subHeader}>
-      <span className={styles.subHeaderLabel}>{label}</span>
-      <button className={styles.subHeaderAction} onClick={onAction}>{action} →</button>
-    </div>
+    <>
+      <div className={s.drawerHead}>
+        <span className={s.drawerKicker}>Fato {pad(index + 1)}</span>
+        <h3 className={s.drawerTitle}>{f.title}</h3>
+        <StatusChip k={f.statusKey} />
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Descrição</h4>
+        <p className={s.drawerText}>{f.desc}</p>
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Tese jurídica</h4>
+        <p className={`${s.drawerText} ${s.drawerTese}`}>{f.tese}</p>
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Provas vinculadas · {f.docs.length}</h4>
+        <DocList docs={f.docs} onDoc={onDoc} />
+      </div>
+    </>
   )
 }
 
-/* ── ICONS ── */
-function IconResumo() {
-  return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-    <path d="M3 5h14M3 10h10M3 15h7"/>
-  </svg>
+function EventDetail({ ev, onDoc }: { ev: TlEvent; onDoc: (name: string) => void }) {
+  return (
+    <>
+      <div className={s.drawerHead}>
+        <span className={s.drawerKicker}>{ev.date}</span>
+        <h3 className={s.drawerTitle}>{ev.title}</h3>
+        {ev.type === 'key' && <span className={`${s.chip} ${s.chipViolet}`}>Marco</span>}
+        {ev.type === 'alert' && <span className={`${s.chip} ${s.chipRose}`}>Crítico</span>}
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Detalhamento</h4>
+        <p className={s.drawerText}>{ev.desc}</p>
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Documentos · {ev.docs.length}</h4>
+        <DocList docs={ev.docs} onDoc={onDoc} />
+      </div>
+    </>
+  )
 }
-function IconTimeline() {
-  return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-    <circle cx="10" cy="10" r="2.5"/>
-    <path d="M3 10h4.5M13.5 10H17"/>
-    <circle cx="3" cy="10" r="1" fill="currentColor" stroke="none"/>
-    <circle cx="17" cy="10" r="1" fill="currentColor" stroke="none"/>
-  </svg>
-}
-function IconFatos() {
-  return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-    <rect x="3" y="4" width="14" height="13" rx="2"/>
-    <path d="M7 8.5h6M7 11.5h4"/>
-  </svg>
-}
-function IconProvas() {
-  return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 4h8l4 4v9a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z"/>
-    <path d="M12 4v4h4M7 10h6M7 13h4"/>
-  </svg>
-}
-function IconCriticos() {
-  return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M10 3L2 17h16L10 3z"/>
-    <path d="M10 9v4"/><circle cx="10" cy="14.5" r=".5" fill="currentColor" stroke="none"/>
-  </svg>
-}
-function IconAnexos() {
-  return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M15.5 12l-5.5 5.5a4 4 0 01-5.657-5.657L11 5.5a2.5 2.5 0 013.536 3.536L8 15.5a1 1 0 01-1.414-1.414L12.5 8"/>
-  </svg>
+
+function DocDetail({ doc }: { doc?: DocEntry }) {
+  if (!doc) return null
+  const cat = CATS.find(c => c.id === doc.cat)
+  const Icon = cat?.icon ?? FileText
+  return (
+    <>
+      <div className={s.drawerHead}>
+        <span className={`${s.fileIcon} ${s.fileIconLg} ${s[`cat_${doc.cat}`]}`}><Icon size={26} strokeWidth={1.6} /></span>
+        <h3 className={s.drawerTitle}>{doc.name}</h3>
+        <span className={`${s.chip} ${isAvailable(doc.url) ? s.chipGreen : s.chipNeutral}`}>
+          {isAvailable(doc.url) ? 'Disponível' : 'Pendente de upload'}
+        </span>
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Detalhes</h4>
+        <p className={s.drawerText}>{doc.meta}</p>
+        <p className={s.drawerText}>Pasta: {cat?.label}</p>
+      </div>
+      <div className={s.drawerSection}>
+        <h4 className={s.drawerLabel}>Vinculado a</h4>
+        <ul className={s.sourceList}>
+          {doc.sources.map(src => <li key={src}>{src}</li>)}
+        </ul>
+      </div>
+      {isAvailable(doc.url)
+        ? <a className={s.primaryBtn} href={doc.url} target="_blank" rel="noopener noreferrer">Abrir documento <ChevronRight size={18} /></a>
+        : <button className={s.primaryBtn} disabled>Documento ainda não anexado</button>}
+    </>
+  )
 }
