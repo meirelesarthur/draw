@@ -14,10 +14,22 @@
   animation: loadFadeOut 0.4s var(--ease-in) both;
 }
 
+/* ── RINGS CONTAINER ── */
+.rings {
+  position: relative;
+  width: max(100vw, 100vh);
+  height: max(100vw, 100vh);
+  flex-shrink: 0;
+}
+
+/* ── CENTERED LABEL ── */
 .label {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none;
 }
 
 .logo {

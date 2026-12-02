@@ -3,8 +3,9 @@ import { useState, useEffect } from 'react'
 import Login from './pages/Login'
 import Hub from './pages/Hub'
 import Memorial from './pages/Memorial'
-import MemorialPadrao from './pages/MemorialPadraoRefined'
+import MemorialPadrao from './pages/MemorialPadrao'
 import MobileWarning from './components/MobileWarning'
+import ClickSpark from './components/ClickSpark'
 import { isAutenticado } from './auth/auth'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
@@ -36,6 +37,7 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ClickSpark sparkColor="#8b5cf6" sparkCount={7} sparkRadius={24} sparkSize={7} duration={480} />
       <AppRoutes />
     </BrowserRouter>
   )
