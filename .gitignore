@@ -25,3 +25,6 @@ rtk/
 *.njsproj
 *.sln
 *.sw?
+
+# Documentos sigilosos (nao versionar nem publicar)
+docs-privados/
