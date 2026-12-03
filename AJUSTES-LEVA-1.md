@@ -1,0 +1,29 @@
+# Ajustes · Leva 1
+
+Registro dos ajustes pedidos pela Bia (Memorial Padrão) e do que foi feito.
+Referência de "como estava": commit `f507668` (versão anterior a 02/12/2026).
+
+| # | Pedido | Referência (antes) | Status | Onde |
+|---|--------|--------------------|--------|------|
+| 1 | Manter a estrutura de cabeçalho "como estava": divisão clara entre o cabeçalho (título, ação, fase) e o dash de metadados logo abaixo | `f507668`: `.pageHeader` era um card branco próprio, separado da `.metaStrip` | Feito | `MemorialPadrao.module.css` · `.caseHeaderTop` (card branco com borda e sombra, 20px de respiro até o dash) |
+| 2 | Cinza dos cards claro demais; escurecer o preenchimento para dar contraste (vale para todos os cards cinzas) | Token `--surface` era `#F6F6F8` | Feito | `MemorialPadrao.module.css` · `--surface` agora `#E9E9EE`; hover das pastas do Drive `#DEDEE5` |
+| 3 | Remover o vermelho (fora da paleta Draw); trocar por roxo clarinho onde havia vermelho | Tokens `--rose-*` (`#FDEBEF`, `#F8CCD6`, `#E2899F`) em Tese central, controvertido, crítico, alertas do mini dash | Feito | `MemorialPadrao.module.css` · tokens renomeados para `--lilac-*` (`#F7E9FA`, `#EDC6F4`, `#BD48D0`); classes `chipLilac*` |
+| 4 | "O caso em números": faixa de preenchimento navy atrás da seção, de lado a lado da interface, para segmentar e facilitar a escaneabilidade; trocar o vermelho do 2º card por roxo | Seção sem faixa; 2º card em rosa (já trocado pelo item 3) | Feito | `MemorialPadrao.tsx` · `Block band`; `.blockBand` (navy, full-bleed via box-shadow + clip-path); título em branco |
+| 5 | Fatos em números e Linha do tempo: onde houver vermelho, trocar por roxo, globalmente | Cards "Controvertidos" e marcos críticos da linha do tempo em rosa | Feito | Já coberto pelos tokens `--lilac-*` do item 3; varredura no CSS/TSX/dados do Memorial Padrão confirma que não sobrou vermelho |
+| 6 | Tese central: trocar o quadro de alerta por faixa de preenchimento de fundo (segmenta a seção e alivia o uso de cards); ícone de informação em vez de alerta, sem moldura; corrigir o texto ("declarou" / "inscreveu") | Card rosa com borda e ícone de triângulo de alerta; texto com verbos no infinitivo ("declarar", "inscrever") | Feito | `MemorialPadrao.tsx` · `Block band="soft"` + ícone `Info`; `.blockBandSoft` (lilás claro, full-bleed); texto em `memorialPadraoData.ts` · `teseCentral` |
+| 6 (rev.) | Tese central: usar a MESMA faixa navy de "O caso em números"; texto solto na faixa, dividido em 2 colunas: texto até "litígio ativo." à esquerda; subtítulo "Consequência" com "Prejuízos materiais e morais estimados em R$ 12,4 milhões." à direita | Faixa lilás clara (versão anterior deste mesmo item) | Feito | `Block band="navy"`; `.tese`, `.teseMain`, `.teseSide`; `teseCentral` e `teseConsequencia` em `memorialPadraoData.ts` |
+| 7 | Divisor bem clarinho entre os tópicos (começa no título, termina no fim dos cards, sem ir de borda a borda) | Sem divisores | Feito | `.block + .block:not(.blockBand)` com `border-top: 1px solid var(--line)`; sem divisor colado a uma faixa; divisor também acima de "Fatos do caso" |
+| 8 | Fatos do caso: filtro "Todos" sem etiqueta e sem preenchimento (cards brancos) | Cards controvertidos em rosa com chip de status | Feito | `MemorialPadrao.tsx` · `filter !== 'todos'` no chip e na classe `factContro` |
+| 9 | Sombra nos cards para parecerem clicáveis/3D (vale para todos) | Sem sombra em repouso | Feito | Bloco "Ajustes leva 1" no fim do CSS: `fundamento`, `numberCard`, `dashCard`, `fact`, `parte`, `critico`, `tlCard`, `metaCard`, `folder` |
+| 10 | Provas e documentos: cabeçalho em card, igual ao do resumo | Título solto sobre a página | Feito | `PageTitle` agora renderiza o card (também na Linha do tempo, para manter o padrão; fácil de reverter) |
+| 11 | Pastas e ícones de arquivo todos em roxo; trocar o martelo por outro ícone (cartório) | Pastas verde/azul/rosa; ícone de martelo | Feito | Pasta Judicial usa `Stamp` (carimbo); `.folderIcon` e `.fileIcon` em violeta |
+| 12 | Tirar a lista longa de arquivos; botão de ícone abre a lista completa na aba lateral; no lugar, "Recentes" com 3 ou 4 documentos em lista | Lista/grade com os 34 arquivos | Feito | Botão `Files` em `.allFilesBtn` abre `FilesDetail` (drawer, agrupado por pasta); `FileTable` mostra 4 recentes; ao escolher pasta ou pesquisar, mostra os resultados |
+| 13 | Remover o pontinho (interpunct) de toda a interface | "Arquivos · 34", "Crédito rotativo · CDI...", metas dos documentos etc. | Feito | Trocado por vírgula, ponto final ou quebra de linha em `MemorialPadrao.tsx` e `memorialPadraoData.ts`. Os quadradinhos coloridos da legenda do gráfico foram mantidos (são a chave do gráfico) |
+| 14 | Menu lateral: "Caso" e nome do caso em branco; remover o número do processo | Rótulo cinza (72%) e "Proc. ..." | Feito | `.caseLabel` sem opacidade; `caseProc` removido do JSX |
+| 15 | Linhas órfãs: nenhuma palavra sozinha embaixo (Súmulas 227 e 385, Dano central, "R$ 12,4 milhões") | "jurídica", "cadastro", "negativado" e "milhões" sozinhos | Feito | `text-wrap: balance` nos textos curtos dos cards e `pretty` no resto; espaço sem quebra em valores ("R$ 12,4 milhões"); mini dash com sublinhas em 2 linhas; item do menu "Provas e documentos" em uma linha só |
+| 16 | Provas e documentos: tirar a busca de dentro do cabeçalho e colocá-la em lugar menos estranho | Busca dentro do card de cabeçalho | Feito | Busca agora na barra "Acervo do caso", ao lado do botão de todos os arquivos; `.drTools` |
+| 17 | Pílula "Fase atual" do cabeçalho grande demais; reduzir | Padding 14/22px, texto 17px, ponto 12px | Feito | `.phase`, `.phaseDot`, `.phaseText`: padding 8/18px, texto 15px, ponto 9px |
+
+## Convenções
+- Novos itens entram como linhas numeradas; status: Pendente, Feito, Verificar com a Bia.
+- Sempre citar o commit de referência quando o pedido for "como estava".
