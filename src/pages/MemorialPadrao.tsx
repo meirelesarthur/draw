@@ -2,12 +2,12 @@ import { useMemo, useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  LayoutGrid, Scale, Clock3, FolderOpen, ArrowLeft, LogOut, X, ChevronRight,
+  LayoutGrid, Scale, Clock3, FolderOpen, LogOut, X, ChevronRight,
   Paperclip, TriangleAlert, Info, UserRound, Search, Folder, FileText, Mail, Banknote, Stamp, Files,
   Hash, CalendarDays, Landmark, CircleDollarSign, CalendarClock, BookOpen,
   HardDrive,
 } from 'lucide-react'
-import { sair } from '../auth/auth'
+import { sair, LOGIN_PATH } from '../auth/auth'
 import {
   caso, metaCards, partes, teseCentral, teseConsequencia, fundamentos, painel, tlData, factData,
 } from '../data/memorialPadraoData'
@@ -106,7 +106,7 @@ export default function MemorialPadrao() {
     window.scrollTo({ top: 0 })
   }
 
-  function handleSair() { sair(); navigate('/login', { replace: true }) }
+  function handleSair() { sair('padrao'); navigate(LOGIN_PATH.padrao, { replace: true }) }
 
   const counts = useMemo(() => ({
     controvertido: factData.filter(f => f.statusKey === 'controvertido').length,
@@ -175,9 +175,6 @@ export default function MemorialPadrao() {
         </nav>
 
         <div className={s.sidebarFoot}>
-          <button className={s.footBtn} onClick={() => navigate('/')}>
-            <ArrowLeft size={18} strokeWidth={1.75} /> Voltar ao hub
-          </button>
           <button className={s.footBtn} onClick={handleSair}>
             <LogOut size={18} strokeWidth={1.75} /> Sair
           </button>

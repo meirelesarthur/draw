@@ -1,12 +1,45 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { verificarSenha, autenticar, isAutenticado } from '../auth/auth'
+import type { Memorial } from '../auth/auth'
 import LoadingScreen from '../components/LoadingScreen'
 import logoDrawLight from '../assets/logo-draw-light.svg'
 import logoDrawDark from '../assets/logo-draw.svg'
+import logoNery from '../assets/logo-nery.png'
 import styles from './Login.module.css'
 
-export default function Login() {
+const VARIANTS: Record<Memorial, {
+  titulo: string[]; sub: string; legal: string; hint: string; alt: string
+  logoLeft: string; logoRight: string; invertLeft: boolean
+  vars: Record<string, string>
+}> = {
+  padrao: {
+    titulo: ['Memorial', 'Jurídico', 'Digital'],
+    sub: 'Plataforma privada para acompanhamento estratégico de processos complexos.',
+    legal: 'Acesso restrito. Uso exclusivo de clientes e colaboradores autorizados.',
+    hint: 'Draw the Law, ambiente confidencial',
+    alt: 'Draw the Law',
+    logoLeft: logoDrawDark, logoRight: logoDrawLight, invertLeft: false,
+    vars: {
+      '--lg-bg': '#eeeef3', '--lg-dark': '#071445', '--lg-accent': '#724AFF', '--lg-accent-hover': '#5b37e0',
+      '--font-raleway': "'Manrope', sans-serif", '--font-inter': "'Manrope', sans-serif",
+    },
+  },
+  personalizado: {
+    titulo: ['Memorial', 'Personalizado', 'Caso José'],
+    sub: 'Acompanhamento estratégico e documentos do caso, em ambiente privado.',
+    legal: 'Acesso restrito. Uso exclusivo de clientes e colaboradores autorizados de NERY Advogados.',
+    hint: 'NERY Advogados, ambiente confidencial',
+    alt: 'NERY Advogados',
+    logoLeft: logoNery, logoRight: logoNery, invertLeft: true,
+    vars: {
+      '--lg-bg': '#fef6f1', '--lg-dark': '#634f51', '--lg-accent': '#c85c0e', '--lg-accent-hover': '#a84c0b',
+    },
+  },
+}
+
+export default function Login({ variant }: { variant: Memorial }) {
+  const v = VARIANTS[variant]
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -17,8 +50,8 @@ export default function Login() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (isAutenticado()) navigate('/', { replace: true })
-  }, [navigate])
+    if (isAutenticado(variant)) navigate(`/memorial-${variant}`, { replace: true })
+  }, [navigate, variant])
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -26,10 +59,10 @@ export default function Login() {
     setErro(false)
     setTimeout(async () => {
       if (await verificarSenha(senha)) {
-        autenticar()
+        autenticar(variant)
         setShowLoading(true)
         setTimeout(() => setLoadingExiting(true), 4600)
-        setTimeout(() => navigate('/', { replace: true }), 5000)
+        setTimeout(() => navigate(`/memorial-${variant}`, { replace: true }), 5000)
       } else {
         setErro(true)
         setErrKey(k => k + 1)
@@ -39,31 +72,27 @@ export default function Login() {
     }, 600)
   }
 
-  if (showLoading) return <LoadingScreen exiting={loadingExiting} />
+  if (showLoading) return <LoadingScreen exiting={loadingExiting} variant={variant} />
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} style={v.vars as React.CSSProperties}>
       <div className={styles.card}>
 
         {/* ── LEFT PANEL ── */}
         <div className={styles.left}>
           <div className={styles.leftTop}>
             <div className={styles.brand}>
-              <img src={logoDrawDark} alt="Draw the Law" className={styles.brandLogoImg} />
+              <img src={v.logoLeft} alt={v.alt} className={styles.brandLogoImg} style={v.invertLeft ? { filter: 'brightness(0) invert(1)' } : undefined} />
             </div>
             <h1 className={styles.leftTitle}>
-              Memorial<br />Jurídico<br />Digital
+              {v.titulo.map((l, i) => <span key={l}>{i > 0 && <br />}{l}</span>)}
             </h1>
-            <p className={styles.leftSub}>
-              Plataforma privada para acompanhamento estratégico de processos complexos.
-            </p>
+            <p className={styles.leftSub}>{v.sub}</p>
           </div>
 
           <div className={styles.leftBottom}>
             <div className={styles.leftDivider} />
-            <p className={styles.leftLegal}>
-              Acesso restrito. Uso exclusivo de clientes e colaboradores autorizados de NERY Advogados.
-            </p>
+            <p className={styles.leftLegal}>{v.legal}</p>
           </div>
         </div>
 
@@ -73,7 +102,7 @@ export default function Login() {
 
             <div className={styles.rightHeader}>
               <div className={styles.rightLogo}>
-                <img src={logoDrawLight} alt="Draw the Law" className={styles.rightLogoImg} />
+                <img src={v.logoRight} alt={v.alt} className={styles.rightLogoImg} />
               </div>
               <h2 className={styles.cardTitle}>Bem-vindo de volta</h2>
               <p className={styles.cardEyebrow}>Acesse sua conta para continuar</p>
@@ -119,7 +148,7 @@ export default function Login() {
               }
             </button>
 
-            <p className={styles.hint}>NERY Advogados · Confidencial</p>
+            <p className={styles.hint}>{v.hint}</p>
           </form>
         </div>
 

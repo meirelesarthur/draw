@@ -1,18 +1,26 @@
 import MagicRings from './MagicRings'
 import logoDraw from '../assets/logo-draw.svg'
+import logoNery from '../assets/logo-nery.png'
 import styles from './LoadingScreen.module.css'
 
 interface Props {
   exiting?: boolean
+  variant?: 'padrao' | 'personalizado'
 }
 
-export default function LoadingScreen({ exiting = false }: Props) {
+const THEME = {
+  padrao:        { bg: '#071445', c1: '#724AFF', c2: '#BD48D0', logo: logoDraw, alt: 'Draw the Law', invert: false },
+  personalizado: { bg: '#634f51', c1: '#c85c0e', c2: '#f0a46b', logo: logoNery, alt: 'NERY Advogados', invert: true },
+}
+
+export default function LoadingScreen({ exiting = false, variant = 'padrao' }: Props) {
+  const t = THEME[variant]
   return (
-    <div className={`${styles.overlay} ${exiting ? styles.exiting : ''}`}>
+    <div className={`${styles.overlay} ${exiting ? styles.exiting : ''}`} style={{ background: t.bg }}>
       <div className={styles.rings}>
         <MagicRings
-          color="#8A4AF1"
-          colorTwo="#B47DFF"
+          color={t.c1}
+          colorTwo={t.c2}
           ringCount={6}
           speed={1.1}
           attenuation={9}
@@ -29,7 +37,7 @@ export default function LoadingScreen({ exiting = false }: Props) {
           parallax={0}
         />
         <div className={styles.label}>
-          <img src={logoDraw} alt="Draw the Law" className={styles.logo} />
+          <img src={t.logo} alt={t.alt} className={styles.logo} style={t.invert ? { filter: 'brightness(0) invert(1)' } : undefined} />
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { sair } from '../auth/auth'
+import { sair, LOGIN_PATH } from '../auth/auth'
 import Header from '../components/Header'
 import Timeline from '../components/Timeline'
 import LegalActions from '../components/LegalActions'
@@ -63,7 +63,7 @@ export default function Memorial() {
   const [docFilter, setDocFilter] = useState<DocFilter>('todos')
   const [search, setSearch] = useState('')
 
-  function handleSair() { sair(); navigate('/login', { replace: true }) }
+  function handleSair() { sair('personalizado'); navigate(LOGIN_PATH.personalizado, { replace: true }) }
 
   const visibleDocs = DOCS.filter(d => {
     const matchFilter = docFilter === 'todos' || d.type === docFilter
@@ -100,7 +100,6 @@ export default function Memorial() {
         </div>
 
         <div className={styles.topbarRight}>
-          <button className={styles.topbarAction} onClick={() => navigate('/')}>← Hub</button>
           <button className={styles.topbarAction} onClick={handleSair}>Sair</button>
         </div>
       </div>

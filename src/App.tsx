@@ -1,15 +1,15 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import Login from './pages/Login'
-import Hub from './pages/Hub'
 import Memorial from './pages/Memorial'
 import MemorialPadrao from './pages/MemorialPadrao'
 import MobileWarning from './components/MobileWarning'
 import ClickSpark from './components/ClickSpark'
-import { isAutenticado } from './auth/auth'
+import { isAutenticado, LOGIN_PATH } from './auth/auth'
+import type { Memorial as MemorialId } from './auth/auth'
 
-function PrivateRoute({ children }: { children: React.ReactNode }) {
-  return isAutenticado() ? <>{children}</> : <Navigate to="/login" replace />
+function PrivateRoute({ memorial, children }: { memorial: MemorialId; children: React.ReactNode }) {
+  return isAutenticado(memorial) ? <>{children}</> : <Navigate to={LOGIN_PATH[memorial]} replace />
 }
 
 function AppRoutes() {
@@ -25,11 +25,11 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/" element={<PrivateRoute><Hub /></PrivateRoute>} />
-      <Route path="/memorial-personalizado" element={<PrivateRoute><Memorial /></PrivateRoute>} />
-      <Route path="/memorial-padrao" element={<PrivateRoute><MemorialPadrao /></PrivateRoute>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/login-draw" element={<Login variant="padrao" />} />
+      <Route path="/login-nery" element={<Login variant="personalizado" />} />
+      <Route path="/memorial-padrao" element={<PrivateRoute memorial="padrao"><MemorialPadrao /></PrivateRoute>} />
+      <Route path="/memorial-personalizado" element={<PrivateRoute memorial="personalizado"><Memorial /></PrivateRoute>} />
+      <Route path="*" element={<Navigate to="/login-draw" replace />} />
     </Routes>
   )
 }

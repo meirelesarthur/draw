@@ -2,7 +2,7 @@
 .root {
   min-height: 100vh;
   min-width: 100vw;
-  background: #e8eaf0;
+  background: var(--lg-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -29,7 +29,7 @@
 .left {
   width: 420px;
   flex-shrink: 0;
-  background: #071445;
+  background: var(--lg-dark);
   border-radius: 20px;
   margin: 14px;
   padding: 40px;
@@ -48,7 +48,7 @@
   right: -100px;
   width: 320px;
   height: 320px;
-  background: radial-gradient(circle, rgba(138, 74, 241, 0.4) 0%, transparent 65%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--lg-accent) 40%, transparent) 0%, transparent 65%);
   pointer-events: none;
 }
 
@@ -60,7 +60,7 @@
   left: -70px;
   width: 260px;
   height: 260px;
-  background: radial-gradient(circle, rgba(138, 74, 241, 0.22) 0%, transparent 65%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--lg-accent) 22%, transparent) 0%, transparent 65%);
   pointer-events: none;
 }
 
@@ -112,7 +112,7 @@
 .leftDivider {
   width: 32px;
   height: 2px;
-  background: #8A4AF1;
+  background: var(--lg-accent);
   margin-bottom: 16px;
 }
 
@@ -160,7 +160,7 @@
   font-family: var(--font-raleway);
   font-weight: 700;
   font-size: 26px;
-  color: #071445;
+  color: var(--lg-dark);
   margin-bottom: 6px;
   line-height: 1.2;
 }
@@ -200,7 +200,7 @@
   padding: 0 46px 0 16px;
   font-family: var(--font-inter);
   font-size: 15px;
-  color: #071445;
+  color: var(--lg-dark);
   background: #f5f5fb;
   outline: none;
   transition:
@@ -210,8 +210,8 @@
 }
 
 .input:focus {
-  border-color: #8A4AF1;
-  box-shadow: 0 0 0 3px rgba(138, 74, 241, 0.12);
+  border-color: var(--lg-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-accent) 12%, transparent);
   background: #fff;
 }
 
@@ -239,7 +239,7 @@
   flex-shrink: 0;
 }
 
-.eyeBtn:hover { color: #8A4AF1; }
+.eyeBtn:hover { color: var(--lg-accent); }
 
 .eyeBtn svg {
   width: 16px;
@@ -259,7 +259,7 @@
 .btn {
   width: 100%;
   height: 52px;
-  background: #8A4AF1;
+  background: var(--lg-accent);
   border: none;
   border-radius: 12px;
   font-family: var(--font-raleway);
@@ -279,7 +279,7 @@
   margin-bottom: 20px;
 }
 
-.btn:hover:not(:disabled) { background: #7535e0; }
+.btn:hover:not(:disabled) { background: var(--lg-accent-hover); }
 .btn:active:not(:disabled) { transform: scale(0.98); }
 
 .btn:disabled {
