@@ -9,6 +9,7 @@
 .layout {
   /* Paleta oficial */
   --navy:   #071445;
+  --navy-band: #1B2D78; /* faixas de destaque: um tom acima do menu */
   --purple: #BD48D0;
   --violet: #724AFF;
   --cyan:   #28ADEF;
@@ -355,8 +356,8 @@
   position: relative;
   padding: 56px 0;
   margin-block: 96px;
-  background: var(--navy);
-  box-shadow: 0 0 0 100vmax var(--navy);
+  background: var(--navy-band);
+  box-shadow: 0 0 0 100vmax var(--navy-band);
   clip-path: inset(0 -100vmax);
 }
 .blockBand .blockTitle,

@@ -23,6 +23,7 @@ Referência de "como estava": commit `f507668` (versão anterior a 02/12/2026).
 | 15 | Linhas órfãs: nenhuma palavra sozinha embaixo (Súmulas 227 e 385, Dano central, "R$ 12,4 milhões") | "jurídica", "cadastro", "negativado" e "milhões" sozinhos | Feito | `text-wrap: balance` nos textos curtos dos cards e `pretty` no resto; espaço sem quebra em valores ("R$ 12,4 milhões"); mini dash com sublinhas em 2 linhas; item do menu "Provas e documentos" em uma linha só |
 | 16 | Provas e documentos: tirar a busca de dentro do cabeçalho e colocá-la em lugar menos estranho | Busca dentro do card de cabeçalho | Feito | Busca agora na barra "Acervo do caso", ao lado do botão de todos os arquivos; `.drTools` |
 | 17 | Pílula "Fase atual" do cabeçalho grande demais; reduzir | Padding 14/22px, texto 17px, ponto 12px | Feito | `.phase`, `.phaseDot`, `.phaseText`: padding 8/18px, texto 15px, ponto 9px |
+| 18 | Faixas azuis com o mesmo tom do menu; usar um tom diferente para distinguir | Faixas em `--navy` (`#071445`), igual ao menu | Feito | Novo token `--navy-band` (`#1B2D78`) em `.blockBand` |
 
 ## Convenções
 - Novos itens entram como linhas numeradas; status: Pendente, Feito, Verificar com a Bia.
